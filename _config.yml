@@ -34,6 +34,10 @@ plugins:
   - jekyll-scholar
   #- jekyll-polyglot
 
+markdown: kramdown
+kramdown:
+  math_engine: mathjax
+
 scholar:
   style: apa # Specify your citation style (e.g., apa, ieee, mla)
   source: _bibliography # The folder where your .bib file will live
