@@ -1,28 +1,25 @@
 ---
-layout: post 
-title: Devlog 7. To Generate or Not to Generate? Intermediate Results with Synthetics for Psychology Domain
+layout: post
+title: "Devlog 7. To generate or not to generate? Early results with synthetic mental health data"
 use_math: false
 lang: en
 permalink: "/2025/12/02/devlog-7-intermidiate_result_with_synth_data.html"
 ---
 
-Our domain has one big problem — there's little data and/or it's hard to obtain. This is related to therapy ethics or medical confidentiality if the diagnosis is psychiatric. Data generation through LLMs can ease the pain of all ML engineers, but how do we know to what extent? We're trying to answer this question and in this post we'll briefly share intermediate results.
+We have a data problem. There's not much of it in mental health, and what does exist can be hard to get. Therapy has its own rules about confidentiality, and psychiatric diagnoses are protected medical information. Generating data with LLMs might make life easier for ML engineers. The question is how much it helps. Here's what we've found so far.
 
-We took three datasets: sentiments, emotions, and the anti-suicidal part of our dataset. We chose these specifically because articles about them contain class descriptions. Without that, you can't compose a prompt. Well, you can, of course, but we wanted the prompt to be connected to the dataset creation instruction, to build a bridge, so to speak.
+We picked three datasets: sentiment, emotion, and the anti-suicidal portion of our own dataset. The papers for all three describe their classes, so we could build prompts that followed the original annotation guidelines.
 
-A bit more about the prompt. We tested three variants: zero-shot, few(8)-shot, and few-shot with keywords (fskw). We bet you've never heard of the third one. Because it's our brainchild. Here's the idea. No matter how hard you try, you can't squeeze various lexical features of a class into some reasonable number of examples for few-shot mode. Moreover, some works note that quality starts degrading with increasing examples. So we decided to add such class-significant words to the prompt.
+We tried zero-shot prompting, few-shot prompting with eight examples, and few-shot prompting with keywords (FSKW). Bet you haven't heard of that last one. We came up with it because there's only so much of a class's typical vocabulary you can squeeze into a handful of examples. Some studies even report that quality starts to drop as you add more examples. So we put words associated with the class right into the prompt.
 
-We also had six models, three closed and three open, and two temperature values: 0.7 and 1.
+We tested six models, three open and three closed, at temperatures of 0.7 and 1.0. For every combination of settings and every class in each dataset, we kept generating until we had at least as many unique examples as in the original. Some configurations got there on the first pass. Others took up to fifteen thousand outputs. Fifteen thousand! All to get a couple thousand unique texts. Once we had them, we tried different mixes of real and generated data and trained classifiers on them.
 
-Using each combination of these parameters, we generated for each class of each dataset no fewer unique examples than in the original dataset. There's already something to say here: some configs generated exactly as much as needed, while others generated up to 15k texts, damn it!, before getting the needed couple thousand unique ones among them. Once we generated everything, we started mixing them with different data in various ways and training classifiers.
+We started with three setups. One used generated data only. Another used a fifty-fifty mix. The third used all the real data plus an equal amount of generated data. We'll focus on the first setup here. The other two came out roughly level with the all-real baseline.
 
-We started simple: train only on generated data, on half real and half generated, on all real and the same amount of generated. We won't consider the second and third variants in this post (tl;dr: results are more or less the same as in the original variant where all data is real), we'll stick with the first one.
+Across the three settings, Llama 4 Maverick (remember that one?) was the best generator on average, as measured by the resulting classifiers' macro-F1. Temperature only made a difference on the anti-suicidal dataset, where 0.7 scored four points higher on average than 1.0. Our FSKW approach gave the best results on all three datasets.
 
-If we look at the final classifier quality by f1-macro across each configuration part, on average the best model was llama-4-maveric (remember that one?) across all three settings. Temperature change affected quality only on the anti-suicidal dataset: value 0.7 was on average 4 points better than value 1.0. Our invention fskw also showed the best results across all three datasets.
+The fifty-fifty setup came close to the all-real baseline. How close could we get if we had very little real data to start with?
 
-We know from the second half-and-half setting that classification quality is very close to the original where all data is real. But what quality can we achieve if we add generated data to a minimal amount of real data?
+We first looked for a workable minimum, which turned out to be 10% of the original data for all three datasets. We then added synthetic examples equivalent to 25%, 50%, 75%, or 100% of each class's original size. The first addition gave the classifier a sharp boost on two of the three datasets, roughly what we'd get by going from 10% to 20% real data. We saw smaller gains past that point. The best mixes came within three to five points of the all-real model, and the largest dose of synthetic data didn't always give the best result. The trick didn't work on the sentiment dataset.
 
-First, we found this conditional minimum. For all three datasets it turned out to be 10 percent of the real volume. Then we added generated data to these 10 percent in volumes of 25, 50, 75, and 100 percent of the original volume of each class. It turned out that already in the first case for two out of three datasets there's a sharp increase in model quality (generally, the same growth is observed between 10 and 20 percent of real data). After the takeoff, there's a less noticeable but still quality improvement. The best mix variants lag behind the original model by 3-5 points. By the way, it's far from certain that the best mix will be the variant with 100 percent generated data. The sentiment dataset was the one where this trick didn't work.
-
-Next, we have a series of experiments with different data metrics. Our goal is to find a metric that could tell from a couple thousand model samples what's promising to use and what's not so much.
-
+Next up, we're trying different metrics for the data itself. We'd like to be able to look at a couple thousand samples from a generator and tell whether they're worth training on.

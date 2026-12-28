@@ -23,7 +23,7 @@ To somehow remedy this, we adapted large language models to translate the datase
 * Interpretations - Showing understanding of the interlocutor's feelings and experience.
 * Explorations - Active interest in the interlocutor's unexpressed experiences
 
-Each type of empathy has two levels of intensity: weak and strong. In addition to the types themselves, the dataset contains annotated substrings - empathy bearers. They indicate which specific parts of the text reflect empathetic response. Here is an image from the original paper that clearly shows all these types.
+Each type of empathy has two levels of intensity: weak and strong. In addition to the types themselves, the dataset contains annotated substrings - empathy evidences. They indicate which specific parts of the text reflect empathetic response. Here is an image from the original paper that clearly shows all these types.
 
 ![](/assets/images/epitome/epitome_explanation.png)
 
@@ -44,11 +44,9 @@ $$L1= |f(t_{src}) - f(t_{trg})|$$,
 
 where $f(x)$ is the embedder (in this case, the LaBSE model), $t_{eng}$ is the text in the source language (English), $t_{trg}$ is the text in the target language (Russian). As a result, we got the following top-3 models: GPT-4o, Qwen-2.5-72b-instruct, and YandexGPT Pro.
 
-To summarize the error analysis, the main obstacle to good translation is social media style.
-Abbreviations and acronyms are natural companions of social networks because users strive to write text faster. Some abbreviations are transferred as is, like VR, tmblr (social network name), and this seems acceptable. For some abbreviations, it's difficult to decide whether to translate them or not, for example, OP — ОП, thread author. There are those that definitely need to be expanded: rn (right now), asap (as soon as possible). Some abbreviations are missed by models (wtf, ish), and the abbreviation DAE (does anyone else) turned out to be so complex that only gpt-4o handled it.
-Social media texts are also full of interjections from simple to super elaborate. People often try to imitate conversational speech with them (aaaaand, иииии). They are often either transferred in Latin as is or transliterated.
+The hardest thing to translate turned out to be the way people write on social media. People type fast and lean on shorthand. Keeping “VR” or “tmblr” (Tumblr) as written generally works. Others are trickier. Should “OP” become “ОП” in Cyrillic, or should we spell out that it means the original poster? Forms such as “rn” (right now) and “asap” (as soon as possible) need expanding. Models sometimes miss “wtf” and “ish” altogether, and only GPT-4o handled “DAE” (does anyone else).
 
-Users also sometimes decorate texts with peculiar formatting, which confuses some models and causes them to lose context. Of course, wordplay is also sometimes not caught by models: in the sentence "i'm 24 old old man" some models simply skipped the second word "old" instead of translating the sentence as «я 24 летний старик».
+Stretching a word out is also a way to make a post sound like speech. Take “aaaaand,” which a model might leave in Latin script or carry over into Russian as “иииии.” Unusual formatting can throw models off and make them lose the thread. They miss wordplay, too. When someone wrote “i'm 24 old old man,” some models dropped the second “old” and lost the joke. The Russian “я 24 летний старик” keeps it. The writer calls himself an old man at 24.
 
 The table below shows typical cases (bold text everywhere except the header row should be read as two asterisks before and after the text highlighted in bold)
 
@@ -85,20 +83,20 @@ We also tested the model in batch translation mode — simultaneous translation 
 ![](/assets/images/epitome/firefox_XC1tyndrMU.png)
 
 # The entire pipeline
-The dataset translation takes place in two stages: general translation and empathy bearer translation. For both stages, YandexGPT Pro was used as the main translation model, as it demonstrated the best quality-to-price ratio for most examples. For problematic cases where YandexGPT made distortions or foreign language character insertions, Qwen-2.5-72b-instruct was applied. If the problem persisted, GPT-4o was used. This stepped process allowed achieving the best balance between cost and quality.
+The dataset translation takes place in two stages: general translation and empathy evidence translation. For both stages, YandexGPT Pro was used as the main translation model, as it demonstrated the best quality-to-price ratio for most examples. For problematic cases where YandexGPT made distortions or foreign language character insertions, Qwen-2.5-72b-instruct was applied. If the problem persisted, GPT-4o was used. This stepped process allowed achieving the best balance between cost and quality.
 
-In the second stage, a special script checked that each translated empathy bearer substring was included in the main translation without changes. If at least one fragment could not be accurately matched, the text was retranslated using another more successful model.
+In the second stage, a special script checked that each translated empathy evidence substring was included in the main translation without changes. If at least one fragment could not be accurately matched, the text was retranslated using another more successful model.
 
 ![](/assets/images/epitome/epitome_translation_pipeline.png)
 
 Budget
-The total budget for dataset translation was up to 5,000 rubles, including test translations, the main part of the dataset, and empathy bearer processing. Many thanks to Yandex Cloud for the 3,000 ruble certificate upon registration. The detailed breakdown looks like this:
+The total budget for dataset translation was up to 5,000 rubles, including test translations, the main part of the dataset, and empathy evidence processing. Many thanks to Yandex Cloud for the 3,000 ruble certificate upon registration. The detailed breakdown looks like this:
 * Translation testing - 500 rubles (200 - YandexGPT Pro, 300 - Bothub (GPT-4o, qwen*))
 * 1,800 seeker posts - 1,500 rubles Bothub (GPT-4o)
-* Translation of 2,943 bearers, 1,284 seeker posts and 3,084 response posts - 3,000 rubles (YandexGPT Pro - 2,300 rubles, Bothub (GPT-4o, qwen-2.5-72b-instruct) - 700 rubles)
+* Translation of 2,943 evidences, 1,284 seeker posts and 3,084 response posts - 3,000 rubles (YandexGPT Pro - 2,300 rubles, Bothub (GPT-4o, qwen-2.5-72b-instruct) - 700 rubles)
 
 # Model Training
-To understand whether our translated dataset is actually worth anything, we trained the original classification and empathy bearer extraction model. As base encoders, we tested `rubert-base-cased` and `xlm-roberta-base`. Quality was also measured using a set of original metrics:
+To understand whether our translated dataset is actually worth anything, we trained the original classification and empathy evidence extraction model. As base encoders, we tested `rubert-base-cased` and `xlm-roberta-base`. Quality was also measured using a set of original metrics:
 * Accuracy — proportion of correct predictions,
 * F1-score — harmonic mean of precision and recall,
 * Token-level F1 (T-F1) — F1 at the token level for extraction tasks,

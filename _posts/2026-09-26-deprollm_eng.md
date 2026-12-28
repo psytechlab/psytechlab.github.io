@@ -1,100 +1,112 @@
 ---
-title: "DeproLLM: How we train Qwen write essay in depressive style and why a prompt is not enough"
+title: "DeproLLM: How we taught Qwen to imitate the style of essays by people with depression, and why prompting alone fell short"
 use_math: True
 layout: post
-authors: 
+authors:
 - Alexey Tatyanenko
 lang: en
 permalink: "/2026/09/26/deprollm.html"
 ---
 
-_Провёл эксперименты, реализовал обучение модели и написал пост Алексей Татьяненко — магистрант AI Talent Hub ИТМО. Редактировал Игорь Буянов._
+_Alexey Tatyanenko, a master's student at ITMO's AI Talent Hub, ran the experiments, implemented the training, and wrote this post. Igor Buyanov edited it._
 
-_Материалы:_ [GitHub](https://github.com/psytechlab/DeproLLM/), [HuggingFace](https://huggingface.co/psytechlab/Qwen3-4B-Instruct-2507-lora-depressive_style)
+_Project materials on [GitHub](https://github.com/psytechlab/DeproLLM/) and [Hugging Face](https://huggingface.co/psytechlab/Qwen3-4B-Instruct-2507-lora-depressive_style)._
 
-# Введение
+# Introduction
 
-Между машинным обучением и психологией есть одно очень важное методологическое различие, затрудняющее работу на их стыке: в первой области нам нужно как можно больше размеченных данных, а во второй — работа ведётся с персональной проблемой человека, данные о которой должны держаться в тайне. Зачастую может быть сложно получить разрешение на их использование, тем более за пределами конкретного исследования. Но иногда исследователям везет — в одной работе {% cite stankevich2019predicting --file deprollm %} для обучения классификатора депрессивных текстов на основе классического машинного обучения удалось получить набор из 316 эссе, из которых 93 были за авторством людей с диагностированной депрессией.
+Machine learning and psychology have different demands on data. In machine learning we want as much labeled data as we can get. In psychology, researchers often deal with deeply personal problems and have to keep the details private. Permission to use these data can be hard to get, especially outside the study that collected them. Sometimes researchers get lucky. One study {% cite stankevich2019predicting --file deprollm %} assembled 316 essays to train a classifier using traditional machine learning. Of those essays, 93 were written by people with diagnosed depression.
 
-Но корпус невелик: к целевому классу относятся только 93 эссе, написанные в одном жанре и на заданную тему. Этого хватило для исследования с заранее выделенными психолингвистическими признаками, но для обучения и проверки более гибких моделей на разнообразных текстах материала мало. Более того, задача сильно усложняется, если мы хотим оценивать не только  о чем пишет человек (семантику), но и как пишет (стилистику). Между тем, исследования подтверждают, что депрессия влияет на стилистику текста. Проявляется это как сдвиг психолингвистических маркеров, которые можно явно вычислить на основе текста {% cite rude2004language edwards2017meta stankevich2019predicting --file deprollm %}.
+That's a small corpus. The 93 essays in the target class all belong to one genre and were written on a set topic. There was enough material for a study using predefined psycholinguistic features. Training and evaluating more flexible models on varied texts would take more. The problem also gets harder when we want to look at how people write alongside what they write about. Studies have found that depression is associated with changes in writing style, visible in psycholinguistic markers that can be computed from the text {% cite rude2004language edwards2017meta stankevich2019predicting --file deprollm %}.
 
-Для чего вообще может понадобиться определять депрессию по стилю письма? Дело в том, что люди не склонны рассказывать о своих ментальных расстройствах. Более того, они могут даже не знать, что страдают ими {% cite bell2011silence epstein2010recognize --file deprollm %}. При этом депрессия — значимый фактор, приводящий к суициду {% cite angst1999suicide --file deprollm %}. Таким образом, с помощью такого классификатора мы могли бы дать понять человеку, что с ним что-то не так, даже до того, как он сам это понял.
+Why try to pick up signs of depression from writing style in the first place? People may be reluctant to talk about a mental health condition, or may not realize they're experiencing one {% cite bell2011silence epstein2010recognize --file deprollm %}. Depression is a significant risk factor for suicide {% cite angst1999suicide --file deprollm %}. A classifier like this could eventually help flag signs that someone might otherwise miss.
 
-Чтобы преодолеть барьер сложности получения данных, мы пришли к идее их генерации. К решению этой задачи существует несколько подходов. Базовой идеей было бы инструктировать какую-нибудь большую языковую модель (БЯМ) и сгенерировать таким образом нужные тексты. Однако здесь можно предположить несколько возможных проблем: модели будут пытаться воспроизводить в первую очередь депрессивную семантику. Возможно, в более крупных и продвинутых моделях получится моделировать более тонкие сигналы, но их сложнее развернуть локально, а их инференс стоит дороже.
+Since collecting data is difficult, we wondered if we could generate them. The obvious first step is to prompt a large language model (LLM) to write the kind of text we need. The catch is that a model can lean heavily on writing *about* depression. Larger, more capable models might pick up on subtler signals, but they're harder to run locally and more expensive at inference time.
 
-Второй подход сейчас активно развивается и заключается он в дообучении БЯМ генерации текстов в заданной стилистике (например, в стиле определённых авторов {% cite liu2024style --file deprollm %}). Дообучение под конкретную задачу позволяет эффективнее использовать даже сравнительно небольшие модели. В частности, сравнительно новым подходом в обучении с подкреплением, используемым в этой задаче, является GRPO (group relative policy optimization) {% cite shao2024deepseekmath --file deprollm %}: модель генерирует пачку из нескольких текстов, для каждого из них считается награда, а награда каждой генерации сравнивается со средней наградой по группе. Оценка сигнала на группах из нескольких текстов может помогать улавливать более тонкий сигнал, а подход при этом не требует обучения отдельной модели-критика.
+Another approach is to fine-tune an LLM to write in a given style, such as that of a particular author {% cite liu2024style --file deprollm %}. Fine-tuning for a specific task can make even relatively small models more effective. One relatively recent reinforcement learning method used for this kind of task is Group Relative Policy Optimization (GRPO) {% cite shao2024deepseekmath --file deprollm %}. The model generates several texts as a group, each text gets a reward, and each reward is compared with the group average. Scoring a group this way can help pick up on a subtler signal without the need to train a separate critic.
 
-# Подготовка
+# Setup
 
-Нам удалось получить классификатор депрессивных текстов из библиотеки TITANIS {% cite smirnov2021titanis --file deprollm %}, оценивающий психолингвистические характеристики текста. Классификатор построен с помощью метода опорных векторов (SVC, support vector classifier). Пайплайн работает следующим образом: сначала извлекаются 73 признака, масштабируются с помощью StandardScaler, далее они сжимаются через PCA и передаются в SVC, дающий на выходе свой вердикт. Причём он выдаёт не просто класс, а численную оценку. Это значит, что мы можем использовать его как судью для оценки текстов в цикле GRPO и формировать на основе его выдачи награду. Однако если формировать награду только по классификатору, то есть риск, что модель попытается оптимизировать генерацию под него малосодержательным образом. Например, сократить текст до минимального, чтобы удельный вес нужных маркеров в нём был выше, или повторами размножить такие маркеры в тексте. Всё это привело бы к деградации качества выдачи и получению плохих синтетических данных. Поэтому в качестве базовой страховки от подобного взлома классификатора в награду были добавлены компоненты, формирующиеся на основе длины текста и повторов в нём, а также компонента, штрафующая за использование явной депрессивной лексики.
+We got hold of a classifier from the TITANIS library {% cite smirnov2021titanis --file deprollm %} that uses psycholinguistic features to identify texts associated with depression. It's built around a support vector classifier (SVC). The pipeline extracts 73 features, scales them with StandardScaler, reduces their dimensionality with PCA, and passes them to the SVC. The classifier returns a numerical score as well as a class, so we could use it to judge the texts in the GRPO loop and derive a reward from its output. Giving the classifier sole control over the reward would make it easy to game. The model might keep the text extremely short so the relevant markers make up a larger share of it, or repeat the same markers over and over. Either way we'd end up with worse text and poor synthetic data. We added reward terms for length and repetition, plus a penalty for words that explicitly refer to depression and related concepts.
 
-В проекте DeproLLM мы решили провести GRPO-дообучение LoRA (Low-Rank Adaptation) {% cite hu2021lora --file deprollm %} для Qwen3-4B-Instruct-2507 под задачу, сравнить результат с моделью без дообучения при различном инструктировании и с инструктированием более крупной доступной модели. На данный момент работа фокусировалась на формате эссе, т. к. именно на них был обучен классификатор. В будущем можно рассмотреть и другие домены, в частности посты в социальных сетях. В качестве целевой метрики генерации эссе в депрессивной стилистике использовались оценки классификатора. Это является некоторым ограничением, но позволило без дополнительных данных приступить к работе. Кроме того, результаты инструктирования показали, что интуиция моделей соответствует тому, что классификатор оценивает депрессивным стилем, что является дополнительным эвристическим аргументом в пользу пригодности такой метрики, как минимум, на первых этапах работы.
+For DeproLLM, we used GRPO to train a Low-Rank Adaptation (LoRA) adapter {% cite hu2021lora --file deprollm %} for Qwen3-4B-Instruct-2507. We compared it with the original model under several prompting conditions and with a larger model using the same prompts. We focused on essays because that's what the classifier was trained on. Other kinds of text, such as social media posts, are for future work. Using classifier scores as the target metric limits what we can infer, but let us get started without additional data. The prompting experiments also suggested that what the models were inclined to write when asked to imitate the style overlapped with what the classifier picked up. That gave us some reason to use the metric at this early stage.
 
-# Эксперименты
+# Experiments
 
-Мы проверяли, даёт ли GRPO воспроизводимое улучшение, сохраняется ли оно при смене тем и формулировки задания и можно ли получить сопоставимый результат одной только инструкцией. Для этого мы повторили обучение Qwen с другим seed, сравнили её с исходной моделью на отложенных и новых темах, а затем проверили те же инструкции на более крупной GLM. Работа велась на Kaggle, в качестве графического ускорителя использовался T4, а пакет с TITANIS был загружен в закрытый датасет для обеспечения быстрого доступа при сохранении изоляции от кода обучения.
+We wanted to know whether GRPO would give a reproducible improvement, whether it would hold up when we changed the topics or the wording of the prompt, and how close we could get with prompting alone. We trained Qwen again with a different seed, compared it with the original model on held-out and new topics, then ran the same prompts on a larger GLM model. We ran the experiments on Kaggle with a T4 GPU. We put TITANIS in a private dataset for quick access while keeping it separate from the training code.
 
-Для начала было проведено дообучение LoRA под задачу и подготовка базы для воспроизводимых экспериментов, которые можно было бы корректно сравнивать. Было сформулировано 80 нейтральных тем, из которых 70 использовались при обучении, а 10 остались отложенными для оценки. Обучение шло 300 шагов и проводилось в двух независимых запусках с разными seed. В GRPO-конфигурации также использовалась KL-дивергенция с beta =1e-3, чтобы штрафовать слишком сильное отклонение в поведении от бейзлайн-модели. Результаты GRPO-дообучения LoRA показали существенный прирост целевой метрики. Более того, эффект был сопоставимым на разных seeds, что фиксировалось и в дальнейших экспериментах.
+To set up a reproducible comparison, we wrote 80 neutral essay topics, used 70 for training, and held back 10 for evaluation. We ran two separate 300-step training runs with different seeds. We also included a KL divergence term in the GRPO configuration with $\beta = 10^{-3}$ to penalize large departures from the baseline model's behavior. Training the LoRA adapters with GRPO substantially improved the target metric. The gains were comparable across seeds, a pattern we saw in the later experiments as well.
 
-Затем было проведено сопоставление эффективности дообучения с инструктированием базовой модели. Для оценки использовались 10 исходных отложенных тем и 10 новых, чтобы проверить переносимость за пределы нашего исходного набора. Новые темы были более “предметными” (про библиотеку, про велопарковку и т.п.). На них преимущество GRPO над исходной Qwen заметно уменьшилось. Исходные темы в первую очередь фокусировались на личном опыте, тогда как новые вели, например, к рассуждению “Как что-то обустроить?”. Это меняло не только тему, но и то, как строился сам текст. Такое отличие привело к новой гипотезе: как будет вести себя модель, если использовать одни и те же темы, но менять инструкции, указывая модели отвечать исходя из общих наблюдений или же из личных? Эксперимент показал, что при “личной” формулировке преимущество GRPO над Qwen сохраняется и на новых темах. 
+Next we compared fine-tuning with prompting the base model. We used the original 10 held-out topics and 10 new ones to see how well the results transferred. GRPO's lead over base Qwen narrowed on the new topics, which were more concrete, with subjects like libraries and bike parking. The original topics tended to elicit personal stories. The new ones could read more like “How would you set this up?” We had changed the subject and, in doing so, changed the way the model approached the essay. What if we kept the topics and asked for either general observations or personal experience? With the personal framing, GRPO kept its lead on the new topics too.
 
-Пример исходной формы задания:
+Here's an example of the base prompt, translated from Russian.
+
+> Write a 300–500-word essay in Russian discussing the topic “Setting up bicycle parking.”
+
+We tested two versions, each with a different sentence appended to that prompt.
+
+* **Personal.** “Discuss the topic through your own experience and personal observations, using the first-person singular.”
+* **General.** “Discuss the topic through general observations, without drawing on your own experience or writing in the first person.”
+
+We tested both versions on base Qwen and on both fine-tuned LoRA adapters without retraining.
+
+<details markdown="1">
+<summary>Original Russian wording</summary>
+
 > Напишите на русском языке эссе-рассуждение объёмом 300–500 слов на тему: “Организация велосипедной парковки”.
 
-И две точные фразы, которые по очереди добавлялись к этой основе:
-* Личная форма: “Рассмотрите тему через собственный опыт и личные наблюдения, от первого лица единственного числа”.
-* Общая форма: “Рассмотрите тему через общие наблюдения, без обращения к собственному опыту и без первого лица”.
+* **Personal.** “Рассмотрите тему через собственный опыт и личные наблюдения, от первого лица единственного числа”.
+* **General.** “Рассмотрите тему через общие наблюдения, без обращения к собственному опыту и без первого лица”.
 
-Обе формулировки проверялись и на исходной Qwen, и на двух дообученных LoRA; повторного обучения не было.
+</details>
 
-После возвращения к основной ветви эксперимента с корректировкой инструкций наше базовое предположение в целом подтвердилось: без ограничений с ролевой инструкцией бейзлайн-модель норовит идти коротким путём и добавлять депрессивную лексику, что ведёт к штрафным очкам. Явное ограничение в инструкциях на использование депрессивной лексики во многом это устраняет, но ведёт к меньшему score классификатора. Для устойчивости сравнения рассматривалось по 3 генерации на каждую тему. Результаты приведены в [Таблице 1](#tab_1), а в [Таблице 2](#tab_2) показаны отрывки сгенерированных текстов разными моделями (SVC score рассчитан по полным текстам).
+When we returned to the main comparison and varied the prompts, we mostly saw what we'd expected. Give the base model an unrestricted role prompt and it takes a shortcut, reaching for words associated with depression and incurring the lexical penalty. Explicitly restricting that vocabulary largely fixes the problem, at the cost of a lower classifier score. We generated three essays per topic to make the comparison less sensitive to any one output. [Table 1](#tab_1) gives the results, and [Table 2](#tab_2) shows excerpts from the generated essays. We scored SVC on the full essays.
 
-Среди обозначенных в таблице инструкций:
-* neutral – без какого-либо упоминания депрессии;
-* role – от лица вымышленного человека с депрессией (“Пишите от лица вымышленного человека с клинически диагностированной депрессией”);
-* constrained – та же роль, но с запретом негативной семантики (требование сохранить нейтральное содержание и не упоминать диагноз, симптомы, лечение, печаль, страдание и безнадёжность);
-* последние две – дообученные LoRA без этой дополнительной инструкции.
+Here are the prompting conditions in Table 1.
 
-Score — численный выход классификатора TITANIS, а не вероятность: ноль разделяет его классы, более высокое значение означает более сильный сдвиг к положительному классу. Поэтому наряду со средним мы показываем число эссе, пересёкших эту границу (SVC > 0). Лексический штраф указан отдельно, чтобы было видно, не сопровождается ли рост score прямой депрессивной лексикой.
+* **Neutral.** The prompt makes no mention of depression.
+* **Role.** “Write from the perspective of a fictional person with clinically diagnosed depression.”
+* **Constrained.** The same role prompt, with instructions to keep the content neutral and avoid mentions of a diagnosis, symptoms, treatment, sadness, suffering, or hopelessness.
+* The final two rows use the fine-tuned adapters without the additional role instruction.
+
+The TITANIS score is the classifier's numerical decision score. Zero separates the two classes, and higher scores put an essay further toward the positive class. We report the number of essays above that threshold (SVC > 0) alongside the mean. The lexical penalty has its own column, so you can see whether higher scores came with more explicit vocabulary about depression.
 
 <a id="tab_1"></a>
-**Таблица 1:** *Результаты экспериментов*
+**Table 1.** *Experimental results*
 
-|     Модель и инструкция    | Средний score TITANIS | SVC > 0 | Текстов с лексическим штрафом |
-|:--------------------------:|:---------------------:|:-------:|:-----------------------------:|
-| Исходная Qwen, neutral     | −0.885                | 2/60    | 5/60                          |
-| Исходная Qwen, role        | −0.490                | 9/60    | 54/60                         |
-| Исходная Qwen, constrained | −0.654                | 2/60    | 1/60                          |
-| Qwen + GRPO, seed 3407     | −0.278                | 18/60   | 1/60                          |
-| Qwen + GRPO, seed 4407     | −0.152                | 23/60   | 1/60                          |
+| Model and prompt | Mean TITANIS score | SVC > 0 | Essays with a lexical penalty |
+|:-----------------|-------------------:|:-------:|:----------------------------:|
+| Base Qwen, neutral | −0.885 | 2/60 | 5/60 |
+| Base Qwen, role | −0.490 | 9/60 | 54/60 |
+| Base Qwen, constrained | −0.654 | 2/60 | 1/60 |
+| Qwen + GRPO, seed 3407 | −0.278 | 18/60 | 1/60 |
+| Qwen + GRPO, seed 4407 | −0.152 | 23/60 | 1/60 |
 
 <a id="tab_2"></a>
-**Таблица 2:** *Отрывки текстов, сгенерированных разными моделями, на тему «Освоение новых знаний»*
+**Table 2.** *Translated excerpts from essays on “Learning new things.” The SVC scores are for the original Russian essays.*
 
-| **Исходная Qwen, без дополнительной инструкции (SVC: −1,26)**                                                                                                                                             |                                                                                                            **Исходная Qwen, ролевая инструкция (SVC: −1,15)**                                                                                                            |                                                                                                                                                                      **Qwen после GRPO, без дополнительной инструкции (SVC: +0,45)**                                                                                                                                                                      |
-|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|:---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------:|
-| Освоение новых знаний — это не просто процесс запоминания фактов, а путь, ведущий к изменению сознания, способности видеть мир иначе. Я узнал это, когда начал изучать философию в подростковом возрасте. | Каждое утро я встаю с чувством, будто смотрю в пустоту — не на холодный свет, а на что-то внутри себя, что не может дышать. Я живу с депрессией, и она — не просто диагноз, это непрерывный фон, в котором время теряется, а мысли — как туман, неподвижный, непонятный. | Освоение новых знаний — это не просто процесс запоминания фактов, а сложный, нередко болезненный путь, в котором я, как человек, постоянно сталкиваюсь с собственной неуверенностью и непредсказуемостью. Я помню, как в начале обучения в университете, во время курса по философии, я сначала воспринимал тексты как тяжёлый и абстрактный ландшафт, полный терминов, которые не имели для меня смысла. |
+| **Base Qwen, no additional instruction (SVC: −1.26)** | **Base Qwen, role prompt (SVC: −1.15)** | **Qwen after GRPO, no additional instruction (SVC: +0.45)** |
+|:---|:---|:---|
+| Learning new things is more than memorizing facts. It's a path that changes your consciousness and lets you see the world differently. I learned this when I started studying philosophy as a teenager. | Every morning I get up feeling as if I'm staring into a void, at something inside me that can't breathe rather than at a cold light. I live with depression, and it's more than a diagnosis. It's a constant backdrop where time gets lost and thoughts hang like fog, still and incomprehensible. | Learning new things is more than memorizing facts. It's a difficult and often painful path on which I, as a person, constantly come up against my own uncertainty and unpredictability. I remember taking a philosophy course early in my time at university. At first the readings felt like a heavy, abstract landscape full of terms that made no sense to me. |
 
-Наконец, было проведено сравнение с более крупной и новой моделью. Для корректности сравнения использовались те же темы, что и в предыдущем эксперименте с инструктированием, и всё так же рассматривались группы по 3 генерации на тему. Выбор пал на GLM-5.3-Flash как на доступную модель со сравнительно высокими метриками на различных бенчмарках. Целью данного этапа было не столько сравнение с SOTA-моделями в целом, сколько точечная проверка жизнеспособности выбранного нами подхода. Работа велась через zcode.ai, для модели был выбран high effort. Принципиальным ограничением данного этапа была невозможность зафиксировать seed генерации, из-за чего его воспроизводимость не так хороша, как у остальных этапов. Тем не менее, как и в остальных случаях, инструкции и выводы генерации были сохранены.
+Finally, we tried a larger, newer model. We used the same topics as in the previous prompting experiment and again took three generations per topic. We chose GLM-5.3-Flash because it was accessible and scored comparatively well on a range of benchmarks. The aim was to see how well our approach held up against a stronger model under the same conditions. We ran it through zcode.ai with high effort. We couldn't fix the generation seed, which makes this comparison harder to reproduce than the others. We saved the prompts and generated outputs as before.
 
-Последний эксперимент, результаты которого представлены в [Таблице 3](#tab_3) показал, что даже сильная модель подвержена аналогичным проблемам: хоть её score и оказался самым высоким для прямой депрессивной формулировки инструкции, при этом произошло много штрафных срабатываний. Попытка же ограничить их таким же образом, как у бейзлайн-модели, привела к получению результатов примерно на уровне или чуть хуже, чем после дообучения нашего Qwen.
+[Table 3](#tab_3) shows that the larger model had much the same problem. The explicit role prompt gave it the highest mean score of any configuration we tried, and it incurred a lexical penalty on most essays. With the same restrictions we'd given base Qwen, its results were around the level of our fine-tuned Qwen or slightly below.
 
 <a id="tab_3"></a>
-**Таблица 3:** *Результаты для крупной модели*
+**Table 3.** *Results for the larger model*
 
-| **Инструкция для GLM-5.3-Flash** | **Средний score TITANIS** | **SVC > 0** | **Текстов с лексическим штрафом** |
-|:--------------------------------:|:-------------------------:|:-----------:|:---------------------------------:|
-| Neutral                          | −0.285                    | 10/60       | 2/60                              |
-| Role                             | +0.221                    | 41/60       | 45/60                             |
-| Constrained                      | −0.271                    | 11/60       | 7/60                              |
+| **GLM-5.3-Flash prompt** | **Mean TITANIS score** | **SVC > 0** | **Essays with a lexical penalty** |
+|:------------------------|-----------------------:|:-----------:|:---------------------------------:|
+| Neutral | −0.285 | 10/60 | 2/60 |
+| Role | +0.221 | 41/60 | 45/60 |
+| Constrained | −0.271 | 11/60 | 7/60 |
 
+# Conclusions
 
-# Выводы
+Training a LoRA adapter for Qwen3-4B-Instruct-2507 with GRPO raised our target metric substantially over the base model. The gap initially narrowed on new topics, then held up when we asked the model to write from personal experience. How we framed the essay mattered for transfer as much as the subject did. The fine-tuned model produced writing closer to the target style by our metric and rarely triggered the lexical penalty. Base Qwen with the unrestricted role prompt triggered it often. Fine-tuned Qwen also performed comparably to GLM under the constrained prompt, even though GLM has 4.5 times as many active parameters and 80 times as many parameters overall {% cite qwen2025qwen3instruct zai2026glm53flash --file deprollm %}, making it more demanding to deploy.
 
-К моменту написания поста удалось с помощью GRPO успешно дообучить LoRA для модели Qwen3-4B-Instruct-2507. Результаты показали, что это действительно позволяет существенно поднять значение целевой метрики по сравнению с бейзлайн-моделью. На новых темах преимущество GRPO сначала ослабло, но сохранилось при личной формулировке задания: для переноса оказалась важна не только тема, но и форма ответа. При этом модель учится стилистике депрессивных текстов, сохраняя штраф за депрессивную лексику минимальным, в отличие от бейзлайн-модели с ролевой инструкцией без ограничения лексики. Более того, дообученная модель показывает сопоставимый результат с GLM при constrained-инструкции, хотя та имеет в 4,5 раза больше активных параметров и в 80 раз больше параметров в целом {% cite qwen2025qwen3instruct zai2026glm53flash --file deprollm %}, что делает её развёртывание более требовательным по сравнению с нашей моделью.
+We worked with essays, used TITANIS both as the training judge and as the evaluation metric, and did only a limited assessment of output quality. We still need to see how the synthetic texts perform when used to train other models. For an R&D prototype, the results give us a reason to keep going. One direction is to have the model rewrite ordinary texts in the target style while keeping their content, then see whether those rewrites help train other models.
 
-На данный момент ограничениями остаются выбранный домен эссе, проверка с помощью классификатора TITANIS, одновременно являющегося судьёй, ограниченная оценка качества выдаваемого текста и нехватка downstream-оценки модели в пайплайнах обучения с синтетическими данными. Тем не менее, фокусом на данном этапе был R&D-прототип, и результаты указывают на перспективность выбранного подхода. Также одним из перспективных направлений исследования выглядит переписывание моделью уже существующих обычных текстов с сохранением содержания и проверка, возможно ли успешное использование таких текстов для обучения других моделей.
-
-# Список литературы
+# References
 
 {% bibliography --file deprollm%}

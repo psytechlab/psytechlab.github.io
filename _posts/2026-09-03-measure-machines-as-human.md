@@ -181,6 +181,17 @@ References
 
 # Appendix A. The instruction for the human workers
 
+You have a list of sentences in which the words have been put into their dictionary forms. Verbs are in the infinitive, nouns and adjectives are in the nominative, and so on. Rewrite the sentences so that they're correct and make sense. In the first example, the words for “cat sit on table and play with ball” become “The cat is sitting on the table and playing with a ball.”
+
+* The words in some sentences have been shuffled. In the second example, the intended sentence is “Dad bought his daughter a tasty chocolate bar at the store.”
+* You can use different tenses and change singulars to plurals or vice versa, as long as the resulting sentence is grammatical and makes sense in Russian.
+* You can turn an infinitive into a participle or a verbal adverb. The last example gives “Forgetting everything, he rushed off to meet him.”
+
+Enter your version in the field below the list.
+
+<details markdown="1">
+<summary>Original instructions in Russian</summary>
+
 ```
 Перед вами список предложений. Слова в них были переведены внеопределённую форму: глаголы отвечают на вопрос "что делать",существительные и прилагательные стоят в именительном падеже и т. д.Ваша задача переписать предложения так, чтобы они были правильными иимели смысл. Например:
 
@@ -196,7 +207,21 @@ References
 
 Введите ваш вариант в поле под списком.
 ```
+
+</details>
+
 # Appendix B. The LLM prompt for getting answers for the test
+
+You are a Russian language teacher. The words in each sentence are given in their dictionary forms. Verbs are in the infinitive, nouns and adjectives are in the nominative, and so on. Rewrite each sentence so that it is grammatical and makes sense in Russian. The prompt uses the same cat, chocolate bar, and meeting examples as the human instructions.
+
+* The words in some sentences may be out of order.
+* You may change tense, number, and word forms as long as the result sounds natural and is grammatical.
+* A verb in the infinitive may be used as a participle or a verbal adverb.
+
+Return valid JSON only, with one object per input sentence in the `results` array. Use no explanations, comments, or extra text. The input words are passed as `{words}`.
+
+<details markdown="1">
+<summary>Original prompt in Russian</summary>
 
 ```
 
@@ -224,7 +249,11 @@ References
 
 ```
 
+</details>
+
 # Appendix C. The stimuli materials. The shuffling flag was omitted.
+
+The task inputs and target sentences are given in Russian so that the word forms and word order remain visible.
 
 | ID | Task | Original sentence | Complexity |
 |---|---|---|---|

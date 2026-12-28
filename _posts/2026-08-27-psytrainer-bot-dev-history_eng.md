@@ -1,45 +1,45 @@
 ---
-layout: post 
-title: История создания ИИ-клиента для «Открытых Дверей» компанией «ПсиТехЛаба»
+layout: post
+title: "How Psytechlab built an AI therapy client for Open Doors"
 use_math: false
 lang: en
 permalink: "/2026/08/27/psytrainer-bot-dev-history.html"
 ---
 
-_Оригинальный пост опубликован [здесь](https://socialcabinet.ru/tpost/1009ydut51-istoriya-sozdaniya-ii-klienta-dlya-otkri)_.
+_This post was originally published on the [Open Doors website](https://socialcabinet.ru/tpost/1009ydut51-istoriya-sozdaniya-ii-klienta-dlya-otkri)._
 
-# Зачем кому-то имитировать клиента психолога с помощью ИИ?
+# Why build an AI therapy client?
 
-Мы начали с того, что ботов-психологов на базе больших данных делают все. Но мало кто занимается обратной стороной вопроса, когда ИИ используется для создания клиента. Да и кому нужен бот-клиент? Давайте разберемся.
+It seems like everyone's building therapy bots with big data. Far fewer people have tried turning the idea around and using AI to play the client. Who needs a bot that comes to you for therapy, anyway?
 
-Многие начинающие специалисты испытывают волнение и тревогу, потому что не уверены, что смогут помочь или потому что клиент может оказаться слишком сложным. Это нормально — все мы чувствуем себя неуверенно, когда начинаем. Вот здесь бы очень пригодился имитатор клиента, чтобы психолог смог побыть в своей роли и получить какие-то представления о том, что его ждет. А там, где есть знания, там меньше страха и больше уверенности. При этом машине нельзя навредить, можно не бояться, что сделаешь что-нибудь не так, а все ошибки можно обсудить с супервизором. Когда психолог дойдет до реального человека, у него уже будет соломинка опыта, за которую можно держаться.
+A lot of new therapists get nervous. Will they be able to help? What if the client is particularly hard to work with? We all second-guess ourselves when we're starting out, and that's where a simulated client could come in handy. It gives the therapist a chance to sit in that chair and get a feel for what's coming. Having some idea of what to expect makes the prospect a little less scary. You can make mistakes without worrying that you've hurt the bot, then talk them over with your supervisor. By the time a real person comes in, you've got a little experience to hang on to.
 
-# Хорошо, но есть ли вообще смысл в обучении психологов, если люди всё больше и больше используют нейросети, чтобы решить свои проблемы?
+# Do we still need to train therapists if more people are turning to AI for help?
 
-Вот что говорят исследования: нейросети действительно хорошо справляются с простыми запросами людей. Они вполне могут заменить «некомпетентных» психологов. При этом со многими навыками, которые лежат в основе работы психолога, типа эмпатии, у нейросетей пока проблемы. Возникают также проблемы с запросами, которые выходят за рамки одной-двух сессий. Получается, что ИИ сейчас вполне способен заменить неопытных и некомпетентных психологов и прекрасно справляется с задачами базового уровня. Поэтому сейчас задачей каждого начинающего психолога становится как можно быстрее наработать компетенции. Тренажер идеально вписывается в эту стратегию: на первых порах он поможет закрыть потребность новичков в том, чтобы отработать навык ведения сессий.
+Research suggests that AI can handle straightforward requests well, sometimes well enough to stand in for an “incompetent” therapist. It still struggles with skills that are central to therapy, like empathy, and with problems that take more than a session or two. New therapists are under pressure to build up their skills quickly. A simulator can give them somewhere to practice running a session while they're getting started.
 
-# Как мы начинали разрабатывать бота-клиента
+# Our first attempt at a client bot
 
-По внутренним опросам в проекте «Открытые двери» мы выяснили, что самым популярным среди сложных был агрессивный тип клиента. Вряд ли кто-то удивится такому результату. Представьте себя на месте начинающего психолога: ты сам в себе не уверен, а тут еще клиент добавляет стресса оскорблениями, грубыми манипуляциями и сопротивлением. В таких условиях порой думаешь только о том, как сохранить себя в своей роли и не повестись на провокации, куда уж там до какой-либо помощи клиенту?
+In surveys within Open Doors, aggressive clients came up most often among the client types people found difficult. Hardly a surprise. Put yourself in the shoes of a new therapist who's already feeling unsure, then throw in insults, blatant manipulation, and resistance from the client. At that point, you're doing well just to stay in your role and avoid taking the bait. Helping the client is a tall order.
 
-Мы начали с того, что составили портрет типичного агрессивного клиента, в который входили типичные поведенческие стратегии и фразы. Источником информации была как литература по консультированию, так и экспертиза Веры Дементьевой. После того, как портрет был собран, мы собрали первую версию бота и начали его тестировать. На первый взгляд видно, что бот работает — он действительно отвечает агрессивно, как и ожидалось. Но проблема была в том, что он был слишком агрессивным и никак не реагировал на слова терапевта. Просто стена из оскорблений, матерных слов и манипуляций. Заставить его сказать, зачем он вообще пришел на сессию было нереально.
+We began by sketching a profile of a typical aggressive client, including things they might say and the tactics they might use. We drew on the counseling literature and on Vera Dementyeva's expertise. Once we had the profile, we built a first version and started testing it. It certainly came across as aggressive. In fact, it was a wall of insults, swearing, and manipulation, no matter what the therapist said. Good luck getting it to tell you why it had come in.
 
-К моменту, когда мы смогли найти баланс между агрессивным поведением и возможностью провести сессию, подошло время конференции «Открытые двери.Conf», октябрь 2025, где мы решили показать нашу разработку широкой аудитории. Для нас это был важный шаг, потому что впервые требовалось обеспечить работу сервиса на неопределенное количество человек. Поскольку на встрече присутствовали психологи разных уровней, нас интересовало то, как бот будет откликаться в целом. В итоге бот попробовали почти 100 человек. По собранной обратной связи люди совокупно оценили бота на 4 из 5: хотя в работе бота были недочеты, люди видели его образовательный потенциал. Также мы узнали самую главную проблему: бот был агрессивным одинаково. С этой проблемой мы и принялись бороться на следующем этапе.
+By the time we'd found a balance that let a session actually take place, it was October 2025 and time for Open Doors.CONF. We decided to show the bot to a wider audience. We'd never had to run the service for an unknown number of people before, and with therapists at all levels of experience in the room, we wanted to see how the bot would hold up. Nearly 100 people tried it. The feedback averaged 4 out of 5. People saw the potential for training and pointed out where it fell short. One problem stood out. The bot was aggressive in exactly the same way every time.
 
-# Второй этап
+# Round two
 
-Для второго этапа мы сформировали фокус-группу из супервизоров «Открытых дверей». Мы планировали расширить агрессивного клиента и создавать новые типы, а также проводить уже протокольные эксперименты, чтобы быть уверенными в своих выводах. Сама проблема однообразия, которую мы стремились решить, довольно субъективна, поэтому тут точно нельзя обойтись без мнения нескольких человек.
+For the second round, we put together a focus group of Open Doors supervisors. We wanted to give the aggressive client more range, add new client types, and run experiments with a proper protocol so we could trust our conclusions. Whether a client feels repetitive is fairly subjective, so we needed several people to weigh in.
 
-Параллельно с этим мы переосмыслили устройство бота и в итоге у нас получилась довольно человечная архитектура. У бота появился непосредственно модуль личности клиента, который описывает базовые черты характера, главный запрос, с которым он пришел, и память, которая связана с запросом. Появилось несколько вариантов механизма, который управляет поведением бота по ходу сессии. Кроме того мы сделали бота устойчивым к перебоям, потому что на конференции были случаи, когда у людей обрывалась сессия из-за технических ошибок, которые даже не были связаны с ботом.
+At the same time, we reworked the bot's architecture and ended up with something rather human. We gave it a dedicated personality module with basic character traits, the main problem that brought the client to therapy, and memories tied to that problem. We also built several versions of the mechanism that controls how it behaves over the course of a session. And we made it more resilient to interruptions. At the conference, some people had lost their sessions to technical glitches elsewhere in the system.
 
-Когда мы начали понимать, что мы начинаем справляться с однообразием, мы решили реализовать еще один тип клиента. Им стал тревожный клиент. После того, как мы описали его, наши технические коллеги не поняли, какие проблемы могут возникнуть с этим типом. Если в двух словах, то начинающий психолог может легко пойти у тревожного клиента на поводу и тогда терапевтическая сессия превратится в бесконечный монолог, в котором клиент будет обхаживать разные проблемы с разных сторон, а психолог как бы просто рядом посидеть пришел.
+Once we started getting a handle on the repetitiveness, we took on a second client type, an anxious client. When we'd written up the profile, our technical colleagues couldn't see what would be so difficult about this one. But it's easy for a new therapist to let an anxious client take the lead. Before long the session turns into an endless monologue, with the client circling one problem after another and the therapist seemingly there to keep them company.
 
-# Тревожный и агрессивный клиенты
+# Anxious and aggressive clients
 
-Когда мы описывали тревожный тип клиента, мы использовали тот же подход, что и для агрессивного. У нас получилось создать такую шаблон-схему, которая описывает типичное поведение клиента. Плюс в том, что поскольку она разрабатывалась вместе с ботом, шаблоны очень легко заменять. Это нам сэкономило много времени при разработке «тревожника» и немало еще сэкономит при разработке других типов. Важно еще то, что эти схемы нельзя использовать сами по себе на теоретической подготовке специалистов, потому что по сути своей это таблицы со словесным описанием поведения, репликой психолога, которая следует до активации, и репликой клиента, которая реализует это поведение.
+We described the anxious client the same way we'd described the aggressive one. What came out of that was a reusable template for typical client behavior. Because it was developed alongside the bot, the profiles are easy to swap in and out. That saved us a lot of time on the anxious client and should save us more as we add new types. The templates on their own would be of little use in teaching theory. They're essentially tables with a description of a behavior, the therapist's line that triggers it, and the client's response.
 
-На текущий момент наши эксперименты с фокус-группой показали, что типы легко считываются и соответствуют тем поведенческим особенностям, которые мы в них заложили. Мы смогли победить однообразие смысловое — то, с чем приходит клиент, когда и какое поведение он симулирует — теперь боремся с одинаковыми фразами и репликами. По результатам нашей работы мы готовим научную статью, чтобы закрепить статус нашей работы. А также выступление на нескольких научных конференциях, в том числе и за границей.
+So far, the focus group has found the two types easy to recognize, and they're behaving the way we intended. We've managed to vary what brings the client in and which behaviors show up when. Now we're working on the bot reaching for the same lines too often. We're preparing a paper to document the work and plan to present it at several research conferences, including some abroad.
 
-Сейчас бот может провести только одну сессию с одним персонажем. Наш следующий большой шаг — сделать множественные сессии с одним персонажем. Для этого нам ни много ни мало нужно придумать, как симулировать то, что у персонажа происходит между сессиями. Это очень амбициозная задач и мы верим, что сможем с ней справиться.
+Right now the bot can run a single session with a given character. Our next big step is to let therapists see that same character across multiple sessions. All we have to do is figure out how to simulate what happens in the character's life between appointments. It's an ambitious job, and we think we can pull it off.
 
-На этом история не заканчивается, будем держать вас в курсе наших разработок!
+There's more to the story. We'll keep you posted!

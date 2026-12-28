@@ -87,9 +87,11 @@ We checked for associations using chi-square. As a result, we got this table:
 | deepseek-chat-v3-0324__12  | 1.000000    | 1.000000    | 1.000000    | 1.000000 |
 | llama-4-maverick__12       | 1.000000    | 1.000000    | 1.000000    | 1.000000 |
 
-And here are the oddities. No LLM correlates at all with the first annotator, with the second, of course, not zero, but not statistically significant, but with the third it already correlates. The average score and simplified variant also show absolutely "nothing". Here we decided to calculate annotation quality agreement and got no less than -0.09 according to Krippendorff.
+Here's where it gets weird. None of the LLMs' scores correlate with the first annotator's. The second annotator's scores do a little better, without reaching statistical significance. The third is the one we see a correlation with. The average score and the simplified version give us a whole lot of nothing. So we checked agreement among the annotators themselves and got a whopping −0.09 for Krippendorff's alpha.
 
-![](/assets/images/devlog_6-meme.png)
+![An ape pondering where the calculation went wrong.]({{ '/assets/images/devlog_6-meme.png' | relative_url }})
 
-It turns out that the selector evaluation is also unreliable since we have three people who, despite the criteria, judge translation quality each according to their own vibes. It's interesting that LLMs' vibes match one of the people. It's also quite likely that the reliability of the quality improvement test also turned out so-so for the same reason. In general, we need to look for a more reliable way to establish translation quality. We'll think about it.
+*“I miscalculated. But… where?”*
+
+That makes it hard to trust our evaluation of the selector. We gave three people the same criteria and each judged translation quality on their own vibes. Funny that one of them vibed with the LLMs. Our earlier test of whether we could improve translations probably has the same problem. We'll have to think of a more reliable way to judge translation quality.
 
